@@ -141,6 +141,52 @@ const productCatalog = divisions.flatMap((division) =>
   })),
 )
 
+const divisionDisplayTitles = {
+  'womens-health': 'Gynaecology Care',
+  'orthopaedic-care': 'Orthopaedic Care',
+  'general-medicine': 'General Medicine',
+}
+
+const getDivisionDisplayTitle = (division) => divisionDisplayTitles[division.slug] || division.title
+
+const productDisplayOrder = [
+  ['dydroflow'],
+  ['florajoy'],
+  ['dinogest', 'dinopreg'],
+  ['myopregdm'],
+  ['gestopreg200'],
+  ['gestopreg400'],
+  ['calmacxt'],
+  ['ferninex', 'ferninext'],
+  ['adfold'],
+  ['mprodfextra'],
+  ['rgnine'],
+  ['utiextract'],
+  ['isopause'],
+  ['right365'],
+]
+
+const normalizeProductName = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, '')
+
+const productOrderKey = (product) => {
+  const normalizedName = normalizeProductName(product.name)
+  return productDisplayOrder.findIndex((aliases) => aliases.includes(normalizedName))
+}
+
+const orderProducts = (products, exactList = false) => products
+  .map((product, index) => ({ product, index, order: productOrderKey(product) }))
+  .filter(({ order }) => !exactList || order !== -1)
+  .sort((a, b) => {
+    const aOrder = a.order === -1 ? Number.MAX_SAFE_INTEGER : a.order
+    const bOrder = b.order === -1 ? Number.MAX_SAFE_INTEGER : b.order
+    return aOrder - bOrder || a.index - b.index
+  })
+  .map(({ product }) => product)
+
+const orderedProductCatalog = productDisplayOrder
+  .map((aliases) => productCatalog.find((product) => aliases.includes(normalizeProductName(product.name))))
+  .filter(Boolean)
+
 const qualityPillars = [
   'WHO-GMP aligned manufacturing ecosystem',
   'ISO-guided quality management approach',
@@ -155,32 +201,64 @@ const qualityMetrics = [
   ['Reliable', 'Partner Workflows'],
 ]
 
-const qualityCards = [
-  {
-    title: 'WHO Certified',
-    subtitle: 'Global quality compliance',
-    type: 'who',
-    accent: '#0f5f6f',
+const certificateImages = import.meta.glob('/public/certificates/*.{avif,gif,jpeg,jpg,png,svg,webp}', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+})
+
+const certificateDetails = {
+  who: {
+    title: 'WHO',
+    description: 'World Health Organization Compliance',
+    order: 1,
   },
-  {
-    title: 'ISO 9001:2015',
-    subtitle: 'Structured management standard',
-    type: 'iso',
-    accent: '#1c6f95',
+  gmp: {
+    title: 'GMP',
+    description: 'Good Manufacturing Practices Certified',
+    order: 2,
   },
-  {
-    title: 'GMP Certified',
-    subtitle: 'Manufacturing discipline',
-    type: 'gmp',
-    accent: '#155c7d',
+  iso: {
+    title: 'ISO',
+    description: 'International Quality Management Standards',
+    order: 3,
   },
-  {
-    title: 'Quality Assured',
-    subtitle: 'Consistent quality focus',
-    type: 'quality',
-    accent: '#0f766e',
+  fssai: {
+    title: 'FSSAI',
+    description: 'Food Safety & Standards Authority of India',
+    order: 4,
   },
-]
+  quality: {
+    title: 'Quality Certificate',
+    description: 'Assured Product Quality Certification',
+    order: 5,
+  },
+}
+
+const formatCertificateTitle = (value) =>
+  value
+    .split(/[-_\s]+/)
+    .filter(Boolean)
+    .map((word) => (word.length <= 5 ? word.toUpperCase() : `${word.charAt(0).toUpperCase()}${word.slice(1)}`))
+    .join(' ')
+
+const qualityCards = Object.entries(certificateImages)
+  .map(([path, image]) => {
+    const filename = path.split('/').pop() || ''
+    const key = filename.replace(/\.[^.]+$/, '').toLowerCase()
+    const details = certificateDetails[key] || {
+      title: formatCertificateTitle(key),
+      description: 'Recognized quality and compliance documentation',
+      order: 100,
+    }
+
+    return {
+      ...details,
+      key,
+      image: typeof image === 'string' ? image.replace(/^\/public/, '') : `/certificates/${filename}`,
+    }
+  })
+  .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title))
 
 const partners = [
   'Hospitals and specialty clinics',
@@ -355,54 +433,6 @@ function TherapyDivisionIcon({ type, accent }) {
   )
 }
 
-function QualityCertificationIcon({ type, accent }) {
-  if (type === 'iso') {
-    return (
-      <svg className="h-24 w-28" viewBox="0 0 140 120" fill="none" aria-hidden="true">
-        <circle cx="70" cy="60" r="46" fill="#e8f7fb" />
-        <circle cx="70" cy="60" r="36" fill="white" stroke={accent} strokeWidth="5" />
-        <path d="M43 60h54M70 33c12 10 12 44 0 54M70 33c-12 10-12 44 0 54" stroke={accent} strokeWidth="3" strokeLinecap="round" opacity="0.75" />
-        <path d="M47 46h46M47 74h46" stroke={accent} strokeWidth="3" strokeLinecap="round" opacity="0.55" />
-        <text x="70" y="64" textAnchor="middle" fill="#06162b" fontSize="20" fontWeight="900" fontFamily="Arial, sans-serif">ISO</text>
-        <text x="70" y="80" textAnchor="middle" fill={accent} fontSize="11" fontWeight="800" fontFamily="Arial, sans-serif">9001:2015</text>
-      </svg>
-    )
-  }
-
-  if (type === 'gmp') {
-    return (
-      <svg className="h-24 w-28" viewBox="0 0 140 120" fill="none" aria-hidden="true">
-        <path d="M70 16 106 32v28c0 25-14 41-36 50-22-9-36-25-36-50V32l36-16Z" fill="#e8f7fb" stroke={accent} strokeWidth="5" />
-        <path d="M51 61h38M70 42v38" stroke={accent} strokeWidth="8" strokeLinecap="round" opacity="0.88" />
-        <text x="70" y="99" textAnchor="middle" fill="#06162b" fontSize="18" fontWeight="900" fontFamily="Arial, sans-serif">GMP</text>
-        <path d="M45 32c12 8 38 8 50 0" stroke="white" strokeWidth="5" strokeLinecap="round" opacity="0.9" />
-      </svg>
-    )
-  }
-
-  if (type === 'quality') {
-    return (
-      <svg className="h-24 w-28" viewBox="0 0 140 120" fill="none" aria-hidden="true">
-        <circle cx="70" cy="54" r="38" fill="#e8f7fb" stroke={accent} strokeWidth="5" />
-        <path d="m52 55 12 12 25-29" stroke={accent} strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="m52 84-8 23 26-13 26 13-8-23" fill={accent} opacity="0.9" />
-        <circle cx="70" cy="54" r="25" stroke="white" strokeWidth="4" opacity="0.9" />
-      </svg>
-    )
-  }
-
-  return (
-    <svg className="h-24 w-28" viewBox="0 0 140 120" fill="none" aria-hidden="true">
-      <circle cx="70" cy="60" r="45" fill="#e8f7fb" />
-      <circle cx="70" cy="60" r="34" fill="white" stroke={accent} strokeWidth="5" />
-      <path d="M36 60h68M70 26c13 13 13 55 0 68M70 26c-13 13-13 55 0 68" stroke={accent} strokeWidth="3" strokeLinecap="round" opacity="0.72" />
-      <path d="M46 48h48M46 72h48" stroke={accent} strokeWidth="3" strokeLinecap="round" opacity="0.5" />
-      <text x="70" y="66" textAnchor="middle" fill="#06162b" fontSize="21" fontWeight="900" fontFamily="Arial, sans-serif">WHO</text>
-      <text x="70" y="82" textAnchor="middle" fill={accent} fontSize="10" fontWeight="800" fontFamily="Arial, sans-serif">GMP</text>
-    </svg>
-  )
-}
-
 function SectionHeading({ eyebrow, title, copy, align = 'left', tone = 'light' }) {
   const isDark = tone === 'dark'
 
@@ -423,10 +453,54 @@ function SectionHeading({ eyebrow, title, copy, align = 'left', tone = 'light' }
   )
 }
 
+function QualityCertificationsSection({ home = false }) {
+  return (
+    <section id={home ? 'quality' : undefined} className="relative overflow-hidden bg-gradient-to-br from-[#f7fbff] via-white to-[#edf8fb] py-20 md:py-24">
+      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#0f5f6f]/25 to-transparent" />
+      <div className="absolute left-0 top-10 h-64 w-64 rounded-full bg-sky-100/55 blur-3xl" />
+      <div className="absolute bottom-0 right-0 h-72 w-72 rounded-full bg-cyan-100/55 blur-3xl" />
+      <div className="absolute inset-0 bg-[linear-gradient(rgba(15,95,111,0.045)_1px,transparent_1px),linear-gradient(90deg,rgba(15,95,111,0.045)_1px,transparent_1px)] bg-[size:48px_48px] opacity-65" />
+      <div className="relative mx-auto max-w-7xl px-5 md:px-8">
+        <SectionHeading
+          eyebrow="Quality & certifications"
+          title="Quality Certifications"
+          copy="Our commitment to excellence is backed by internationally recognized certifications and compliance standards."
+          align="center"
+        />
+
+        <div className="mt-14 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+          {qualityCards.map((card) => (
+            <article
+              key={card.key}
+              className="group relative overflow-hidden rounded-xl border border-slate-200/80 bg-white p-5 text-center shadow-lg shadow-slate-950/[0.055] ring-1 ring-white/80 transition duration-300 hover:-translate-y-2 hover:border-[#0f5f6f]/25 hover:shadow-[0_24px_60px_rgba(15,95,111,0.16)]"
+            >
+              <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#06162b] via-[#0f5f6f] to-[#7cc9d8]" />
+              <div className="relative flex h-60 items-center justify-center overflow-hidden rounded-xl border border-slate-200/80 bg-gradient-to-br from-white via-[#fbfdff] to-[#edf8fb] p-6 shadow-inner sm:h-64">
+                <div className="absolute inset-x-8 bottom-4 h-8 rounded-full bg-slate-900/[0.045] blur-xl transition duration-500 group-hover:bg-[#0f5f6f]/10" />
+                <img
+                  src={card.image}
+                  alt={`${card.title} for Adshine Pharmaceuticals`}
+                  className="relative max-h-full w-full object-contain drop-shadow-[0_14px_20px_rgba(15,23,42,0.10)] transition duration-500 group-hover:scale-[1.025]"
+                  loading="lazy"
+                />
+              </div>
+              <div className="px-1 pb-2 pt-6">
+                <span className="mx-auto mb-4 block h-1 w-10 rounded-full bg-[#0f5f6f] transition duration-300 group-hover:w-14" />
+                <h3 className="text-xl font-semibold leading-tight text-[#06162b]">{card.title}</h3>
+                <p className="mt-3 min-h-12 text-sm font-medium leading-6 text-slate-600">{card.description}</p>
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
 function ProductsPage({ activeCategory, setActiveCategory, onEnquire }) {
   const filteredProducts = activeCategory === 'all'
-    ? productCatalog
-    : productCatalog.filter((product) => product.categorySlug === activeCategory)
+    ? orderedProductCatalog
+    : orderProducts(productCatalog.filter((product) => product.categorySlug === activeCategory))
 
   return (
     <section className="min-h-screen bg-[#f7fbff] px-5 pb-24 pt-28 md:px-8">
@@ -434,7 +508,7 @@ function ProductsPage({ activeCategory, setActiveCategory, onEnquire }) {
         <RoutePageHero variant="products" compact />
 
         <div className="mt-10 flex flex-wrap gap-3">
-          {[{ slug: 'all', title: 'All Products' }, ...divisions].map((category) => {
+          {[{ slug: 'all', title: 'All Products' }, ...divisions.map((division) => ({ ...division, title: getDivisionDisplayTitle(division) }))].map((category) => {
             const isActive = activeCategory === category.slug
 
             return (
@@ -721,7 +795,7 @@ function LegacySinglePageApp() {
               copy="Adshine Pharmaceuticals is guided by a vision to deliver quality-driven therapeutic formulations through ethical practices, dependable partnerships, and a deep commitment to better healthcare outcomes."
             />
             <p className="mt-4 text-base leading-8 text-slate-600 md:text-lg">
-              Under the leadership of Srikanth, Adshine continues to build strong relationships with doctors,
+              Under the leadership of Srikanth Mahadevappa, Adshine continues to build strong relationships with doctors,
               clinics, hospitals, and healthcare providers through consistency, trust, and formulation excellence.
             </p>
             <div className="mt-8 grid gap-3 sm:grid-cols-2">
@@ -743,12 +817,12 @@ function LegacySinglePageApp() {
               <div className="flex max-h-[560px] overflow-hidden rounded-t-3xl bg-white">
                 <img
                   src="/ceo.jpg"
-                  alt="Srikanth, Founder and Managing Director of Adshine Pharmaceuticals"
+                  alt="Srikanth Mahadevappa, Founder and Managing Director of Adshine Pharmaceuticals"
                   className="max-h-[560px] w-full bg-white object-contain object-center"
                 />
               </div>
               <div className="rounded-b-[1.35rem] bg-gradient-to-br from-[#06162b] via-[#0a3146] to-[#0f5f6f] px-6 py-5 text-white shadow-inner ring-1 ring-white/10">
-                <p className="text-2xl font-semibold leading-none tracking-tight">Srikanth</p>
+                <p className="text-2xl font-semibold leading-tight tracking-tight">Srikanth Mahadevappa</p>
                 <p className="mt-2 text-[11px] font-bold uppercase tracking-[0.22em] text-teal-100">
                   Founder &amp; Managing Director
                 </p>
@@ -862,37 +936,7 @@ function LegacySinglePageApp() {
         </div>
       </section>
 
-      <section id="quality" className="relative overflow-hidden bg-gradient-to-br from-[#f3f9ff] via-white to-[#eaf7fb] py-24">
-        <div className="absolute -left-24 top-16 h-72 w-72 rounded-full bg-sky-100/60 blur-3xl" />
-        <div className="absolute -right-24 bottom-10 h-80 w-80 rounded-full bg-teal-100/55 blur-3xl" />
-        <div className="relative mx-auto max-w-7xl px-5 md:px-8">
-          <SectionHeading
-            eyebrow="Quality & certifications"
-            title="Quality Standards"
-            copy="Quality at Adshine is treated as a disciplined operating system built on ethical sourcing, documentation checks, formulation consistency, and reliable healthcare partnerships."
-            align="center"
-          />
-
-          <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {qualityCards.map((card) => (
-              <article
-                key={card.title}
-                className="group rounded-3xl border border-white/80 bg-white/95 p-5 text-center shadow-2xl shadow-slate-950/[0.08] ring-1 ring-slate-900/[0.04] transition duration-300 hover:-translate-y-1.5 hover:shadow-[0_30px_70px_rgba(15,23,42,0.13)]"
-              >
-                <div className="relative flex h-44 items-center justify-center overflow-hidden rounded-[1.4rem] bg-gradient-to-br from-[#f8fcff] via-white to-[#e6f5fa] shadow-inner ring-1 ring-slate-900/[0.04]">
-                  <div className="absolute -left-8 -top-8 h-24 w-24 rounded-full bg-sky-100/70 blur-2xl" />
-                  <div className="absolute -bottom-8 -right-8 h-28 w-28 rounded-full bg-teal-100/70 blur-2xl" />
-                  <div className="relative grid size-32 place-items-center rounded-3xl bg-white shadow-xl shadow-slate-950/[0.08] ring-1 ring-slate-900/[0.04] transition duration-300 group-hover:scale-105">
-                    <QualityCertificationIcon type={card.type} accent={card.accent} />
-                  </div>
-                </div>
-                <h3 className="mt-7 text-xl font-semibold text-[#06162b]">{card.title}</h3>
-                <p className="mt-2 text-sm font-medium leading-6 text-slate-500">{card.subtitle}</p>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
+      <QualityCertificationsSection home />
 
       <section id="partners" className="bg-slate-50 py-24">
         <div className="mx-auto max-w-7xl px-5 md:px-8">
@@ -1174,12 +1218,7 @@ function RoutedDivisions({ onProducts }) {
         <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {divisions.map((division) => {
             const theme = divisionThemes[division.slug]
-            const cardLabels = {
-              'womens-health': 'Gynaec Care',
-              'orthopaedic-care': 'Orthopaedic Care',
-              'general-medicine': 'General Medicine',
-            }
-            const cardTitle = cardLabels[division.slug] || division.title
+            const cardTitle = getDivisionDisplayTitle(division)
 
             return (
               <button
@@ -1265,7 +1304,7 @@ function RoutedAboutLeadership() {
             copy="Adshine Pharmaceuticals is guided by a vision to deliver quality-driven therapeutic formulations through ethical practices, dependable partnerships, and a deep commitment to better healthcare outcomes."
           />
           <p className="mt-4 text-base leading-8 text-slate-600 md:text-lg">
-            Under the leadership of Srikanth, Adshine continues to build strong relationships with doctors,
+            Under the leadership of Srikanth Mahadevappa, Adshine continues to build strong relationships with doctors,
             clinics, hospitals, and healthcare providers through consistency, trust, and formulation excellence.
           </p>
           <div className="mt-8 grid gap-3 sm:grid-cols-2">
@@ -1293,10 +1332,10 @@ function RoutedAboutLeadership() {
           <div className="absolute -right-8 bottom-10 h-72 w-72 animate-[about-glow-pulse_7.5s_ease-in-out_infinite] rounded-full bg-[#06162b]/18 blur-3xl" />
           <div className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-3 shadow-2xl shadow-slate-950/14 ring-1 ring-white/70">
             <div className="flex max-h-[560px] overflow-hidden rounded-t-3xl bg-white">
-              <img src="/ceo.jpg" alt="Srikanth, Founder and Managing Director of Adshine Pharmaceuticals" className="max-h-[560px] w-full bg-white object-contain object-center" />
+              <img src="/ceo.jpg" alt="Srikanth Mahadevappa, Founder and Managing Director of Adshine Pharmaceuticals" className="max-h-[560px] w-full bg-white object-contain object-center" />
             </div>
             <div className="rounded-b-[1.35rem] bg-gradient-to-br from-[#06162b] via-[#0a3146] to-[#0f5f6f] px-6 py-5 text-white">
-              <p className="text-2xl font-semibold leading-none tracking-tight">Srikanth</p>
+              <p className="text-2xl font-semibold leading-tight tracking-tight">Srikanth Mahadevappa</p>
               <p className="mt-2 text-[11px] font-bold uppercase tracking-[0.22em] text-teal-100">Founder &amp; Managing Director</p>
               <p className="mt-3 text-base font-medium leading-7 text-white/90">
                 Committed to advancing dependable healthcare formulations with trust, quality, and patient-first innovation.
@@ -1310,31 +1349,7 @@ function RoutedAboutLeadership() {
 }
 
 function RoutedQualityCards() {
-  return (
-    <section className="relative overflow-hidden bg-gradient-to-br from-[#f3f9ff] via-white to-[#eaf7fb] py-20">
-      <div className="relative mx-auto max-w-7xl px-5 md:px-8">
-        <SectionHeading
-          eyebrow="Quality & certifications"
-          title="Quality Standards"
-          copy="Quality at Adshine is treated as a disciplined operating system built on ethical sourcing, documentation checks, formulation consistency, and reliable healthcare partnerships."
-          align="center"
-        />
-        <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {qualityCards.map((card) => (
-            <article key={card.title} className="group rounded-3xl border border-white/80 bg-white/95 p-5 text-center shadow-2xl shadow-slate-950/[0.08] ring-1 ring-slate-900/[0.04] transition duration-300 hover:-translate-y-2 hover:border-teal-100 hover:shadow-[0_30px_70px_rgba(15,95,111,0.16)]">
-              <div className="relative flex h-44 items-center justify-center overflow-hidden rounded-[1.4rem] bg-gradient-to-br from-[#f8fcff] via-white to-[#e6f5fa] shadow-inner ring-1 ring-slate-900/[0.04]">
-                <div className="relative grid size-32 place-items-center rounded-3xl bg-white shadow-xl shadow-slate-950/[0.08] ring-1 ring-slate-900/[0.04] transition duration-300 group-hover:scale-105">
-                  <QualityCertificationIcon type={card.type} accent={card.accent} />
-                </div>
-              </div>
-              <h3 className="mt-7 text-xl font-semibold text-[#06162b]">{card.title}</h3>
-              <p className="mt-2 text-sm font-medium leading-6 text-slate-500">{card.subtitle}</p>
-            </article>
-          ))}
-        </div>
-      </div>
-    </section>
-  )
+  return <QualityCertificationsSection />
 }
 
 function RoutedContactForm() {
@@ -1611,7 +1626,7 @@ function RoutedAbout() {
             Healthcare trust is built through consistency, quality, and responsible innovation.
           </blockquote>
           <p className="relative mt-8 text-sm font-bold uppercase tracking-[0.22em] text-teal-100">
-            Srikanth, Founder &amp; Managing Director
+            Srikanth Mahadevappa, Founder &amp; Managing Director
           </p>
         </motion.div>
       </section>
