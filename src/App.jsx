@@ -17,9 +17,15 @@ const primaryEnquiry = '+91 90350 64666'
 const secondaryContact = '+91 99644 82274'
 const primaryTel = 'tel:+919035064666'
 const secondaryTel = 'tel:+919964482274'
-const primaryWhatsApp = 'https://wa.me/919035064666'
+const primaryWhatsApp = 'https://wa.me/919964482274'
+const productWhatsAppBase = 'https://wa.me/919964482274'
 const enquiryEmail = 'srikanthtnp@gmail.com'
 const enquiryMailto = 'mailto:srikanthtnp@gmail.com'
+
+const getProductWhatsAppLink = (productName) => {
+  const message = `Hello, I am interested in ${productName}. Please share more details.`
+  return `${productWhatsAppBase}?text=${encodeURIComponent(message)}`
+}
 
 const contactTrustChips = [
   'Response within 24 hours',
@@ -497,7 +503,7 @@ function QualityCertificationsSection({ home = false }) {
   )
 }
 
-function ProductsPage({ activeCategory, setActiveCategory, onEnquire }) {
+function ProductsPage({ activeCategory, setActiveCategory }) {
   const filteredProducts = activeCategory === 'all'
     ? orderedProductCatalog
     : orderProducts(productCatalog.filter((product) => product.categorySlug === activeCategory))
@@ -562,9 +568,10 @@ function ProductsPage({ activeCategory, setActiveCategory, onEnquire }) {
                 <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">Composition / Therapy use</p>
                 <p className="mt-2 text-sm font-semibold text-slate-800">{product.composition}</p>
               </div>
-              <button
-                type="button"
-                onClick={onEnquire}
+              <a
+                href={getProductWhatsAppLink(product.name)}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="mt-6 inline-flex items-center gap-2 rounded-md bg-[#0f5f6f] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-teal-950/10 transition hover:bg-[#06162b]"
               >
                 Enquire
@@ -572,7 +579,7 @@ function ProductsPage({ activeCategory, setActiveCategory, onEnquire }) {
                   <path d="M5 12h14" />
                   <path d="m13 6 6 6-6 6" />
                 </svg>
-              </button>
+              </a>
             </article>
           ))}
         </div>
@@ -682,9 +689,6 @@ function LegacySinglePageApp() {
         <ProductsPage
           activeCategory={activeCategory}
           setActiveCategory={setActiveCategory}
-          onEnquire={() => {
-            window.location.href = primaryTel
-          }}
         />
       ) : (
         <>
@@ -1856,7 +1860,7 @@ function RoutedShell() {
       <Routes>
         <Route path="/" element={<RoutedHome onProducts={goProducts} />} />
         <Route path="/about" element={<RoutedAbout />} />
-        <Route path="/products" element={<ProductsPage activeCategory={activeCategory} setActiveCategory={setActiveCategory} onEnquire={() => { window.location.href = primaryTel }} />} />
+        <Route path="/products" element={<ProductsPage activeCategory={activeCategory} setActiveCategory={setActiveCategory} />} />
         <Route path="/quality" element={<RoutedQuality />} />
         <Route path="/contact" element={<RoutedContact />} />
       </Routes>
